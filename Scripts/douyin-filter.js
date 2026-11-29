@@ -37,6 +37,17 @@ function containsBytes(buf, pattern) {
   }
   return false;
 }
+function containsAsciiIgnoreCase(buf, word) {
+  outer: for (let i = 0; i <= buf.length - word.length; i++) {
+    for (let j = 0; j < word.length; j++) {
+      let c = buf[i + j];
+      if (c >= 65 && c <= 90) c += 32;
+      if (c !== word.charCodeAt(j)) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
 function filterFeed(input) {
   const buf = input instanceof Uint8Array ? input : new Uint8Array(input);
   const parts = fields(buf), keep = []; let removed = 0, size = 0;
@@ -47,8 +58,10 @@ function filterFeed(input) {
       const inner = fields(entry);
       const has = n => inner.some(f => f.number === n && f.wire === 2);
       const blockedGame = [233, 187, 145, 230, 180, 158, 229, 133, 165, 228, 190, 181];
+      const gameMarkers = ['microgame', 'minigame', 'micro_game', 'mini_game'];
+      const gameCard = inner.some(f => f.wire === 2 && (f.number === 72 || f.number === 121 || f.number === 1030) && gameMarkers.some(marker => containsAsciiIgnoreCase(entry.subarray(f.begin, f.valueEnd), marker)));
       const liveCard = has(126) && !has(218);
-      drop = liveCard || (has(121) && has(415) && has(1030)) || containsBytes(entry, blockedGame);
+      drop = liveCard || (has(121) && has(415) && has(1030)) || gameCard || containsBytes(entry, blockedGame);
     }
     if (drop) { removed++; continue; }
     keep.push(part); size += part.end - part.start;
