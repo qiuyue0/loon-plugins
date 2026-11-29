@@ -1,0 +1,14 @@
+#!name = 微博广告过滤（抓包测试）
+#!desc = 按已捕获的广告标记过滤微博部分信息流、搜索及详情卡片；需 Loon 3.5.1 (978) 或更新
+#!loon_version = 3.5.1(978)
+
+[Rule]
+DOMAIN,bootpreload.uve.weibo.com,REJECT
+DOMAIN,bootrealtime.uve.weibo.com,REJECT
+
+[Rewrite]
+response if ${url} ~= /^https:\/\/api\.weibo\.cn\/2\/(statuses\/container_detail_comment|searchall)(\?|$)/ then response.json.jq("if (.items | type) == \"array\" then .items |= map(select(((try .data.blog.is_ad catch null) != 1) and ((try .data.is_ad catch null) != 1))) else . end")
+response if ${url} ~= /^https:\/\/api\.weibo\.cn\/2\/statuses\/container_detail(\?|$)/ then response.json.jq("walk(if type == \"object\" and (.items | type) == \"array\" then .items |= map(select((try (.data.promotion | type) catch \"null\") != \"object\")) else . end)")
+
+[MITM]
+hostname = api.weibo.cn

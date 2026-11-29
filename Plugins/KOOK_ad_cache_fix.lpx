@@ -1,0 +1,24 @@
+#!name = KOOK 广告配置修复
+#!desc = 根据实际 KOOK iOS 抓包，关闭开屏广告配置并保留正常接口响应结构；无法清除已存储的本地缓存
+#!author = ChatGPT
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(978)
+#!date = 2026-10-13
+
+[Rewrite]
+# 关键修复：实测 KOOK 使用 /api/v3/ad/app-config，而非 /api/v3/ad/config。
+# 将冷启动、热启动与总次数归零，并清除第三方广告位 ID；保留 code/message/data 等正常响应结构。
+response if ${url} ~= /^https:\/\/(m|www)\.kookapp\.cn\/api\/v3\/ad\/app-config(?:\?.*)?$/i then response.json.jq(".data.launch_ad_cold_start_num = 0 | .data.launch_ad_warm_start_num = 0 | .data.launch_ad_total_num = 0 | .data.thirdAdEntry.cold.ids = [] | .data.thirdAdEntry.hot.ids = [] | .data.thirdAdEntry.interstitial.ids = []")
+
+# 用户设置：保留字段类型，改为空广告列表 / 禁用广告开关。
+response if ${url} ~= /^https:\/\/(m|www)\.kookapp\.cn\/api\/v\d+\/user\/settings(?:\?.*)?$/i then response.json.jq(".ad_banner = [] | .advertise_on_off.tencent = 0 | .advertise_on_off.baidu = 0 | .ios_mall_switch = false")
+
+# 旧广告配置接口与促销请求继续拦截。
+request if ${url} ~= /^https:\/\/(m|www)\.kookapp\.cn\/api\/v\d+\/ad\/config(?:\?.*)?$/i then reject_dict(200)
+request if ${url} ~= /^https:\/\/(m|www)\.kookapp\.cn\/api\/v\d+\/promotion\/ongoing(?:\?.*)?$/i then reject_dict(200)
+
+# 精选页内容过滤（沿用原有规则）。
+response if ${url} ~= /^https:\/\/(m|www)\.kookapp\.cn\/api\/v\d+\/discover\/tab-list(?:\?.*)?$/i then response.json.jq(".data.items |= map(select(.id == 472 or .id == 473 or .id == 475))")
+
+[Mitm]
+hostname = m.kookapp.cn, www.kookapp.cn

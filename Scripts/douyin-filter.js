@@ -1,0 +1,67 @@
+// Omit feed entries with observed live/effect signatures or the blocked game.
+// Unknown wire formats and malformed messages are left unchanged.
+function readVarint(buf, pos, numeric) {
+  let value = 0, factor = 1;
+  for (let i = 0; i < 10; i++) {
+    if (pos >= buf.length) throw new Error('truncated varint');
+    const b = buf[pos++];
+    if (numeric) { value += (b & 127) * factor; factor *= 128; }
+    if (!(b & 128)) {
+      if (numeric && !Number.isSafeInteger(value)) throw new Error('large varint');
+      return [value, pos];
+    }
+  }
+  throw new Error('invalid varint');
+}
+function fields(buf) {
+  const out = []; let p = 0;
+  while (p < buf.length) {
+    const start = p; let key; [key, p] = readVarint(buf, p, true);
+    const number = Math.floor(key / 8), wire = key % 8;
+    if (!number) throw new Error('invalid field');
+    let begin = p, end = p;
+    if (wire === 0) { [, p] = readVarint(buf, p, false); end = p; }
+    else if (wire === 1 || wire === 5) { p += wire === 1 ? 8 : 4; end = p; }
+    else if (wire === 2) {
+      let length; [length, p] = readVarint(buf, p, true); begin = p; p += length; end = p;
+    } else throw new Error('unsupported wire type');
+    if (p > buf.length) throw new Error('truncated field');
+    out.push({number, wire, start, end: p, begin, valueEnd: end});
+  }
+  return out;
+}
+function containsBytes(buf, pattern) {
+  outer: for (let i = 0; i <= buf.length - pattern.length; i++) {
+    for (let j = 0; j < pattern.length; j++) if (buf[i + j] !== pattern[j]) continue outer;
+    return true;
+  }
+  return false;
+}
+function filterFeed(input) {
+  const buf = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const parts = fields(buf), keep = []; let removed = 0, size = 0;
+  for (const part of parts) {
+    let drop = false;
+    if (part.number === 5 && part.wire === 2) {
+      const entry = buf.subarray(part.begin, part.valueEnd);
+      const inner = fields(entry);
+      const has = n => inner.some(f => f.number === n && f.wire === 2);
+      const blockedGame = [233, 187, 145, 230, 180, 158, 229, 133, 165, 228, 190, 181];
+      const liveCard = has(126) && !has(218);
+      drop = liveCard || (has(121) && has(415) && has(1030)) || containsBytes(entry, blockedGame);
+    }
+    if (drop) { removed++; continue; }
+    keep.push(part); size += part.end - part.start;
+  }
+  if (!removed) return {body: buf, removed: 0};
+  const output = new Uint8Array(size); let offset = 0;
+  for (const part of keep) { const slice = buf.subarray(part.start, part.end); output.set(slice, offset); offset += slice.length; }
+  return {body: output, removed};
+}
+if (typeof module !== 'undefined') module.exports = {filterFeed};
+if (typeof $done !== 'undefined') {
+  try {
+    const result = filterFeed($response.body);
+    if (result.removed) $done({body: result.body}); else $done({});
+  } catch (_) { $done({}); }
+}
