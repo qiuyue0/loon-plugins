@@ -61,7 +61,8 @@ function filterFeed(input) {
       const gameMarkers = ['microgame', 'minigame', 'micro_game', 'mini_game'];
       const gameCard = inner.some(f => f.wire === 2 && (f.number === 72 || f.number === 121 || f.number === 1030) && gameMarkers.some(marker => containsAsciiIgnoreCase(entry.subarray(f.begin, f.valueEnd), marker)));
       const liveCard = has(126) && !has(218);
-      drop = liveCard || (has(121) && has(415) && has(1030)) || gameCard || containsBytes(entry, blockedGame);
+      const effectCard = has(415) && ((has(121) && has(1030)) || (has(78) && has(115)));
+      drop = liveCard || effectCard || gameCard || containsBytes(entry, blockedGame);
     }
     if (drop) { removed++; continue; }
     keep.push(part); size += part.end - part.start;
