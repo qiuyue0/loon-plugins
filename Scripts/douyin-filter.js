@@ -1,4 +1,4 @@
-// Omit feed entries with observed live/effect signatures or the blocked game.
+// Omit feed entries with observed live/effect/ad signatures or a game marker.
 // Unknown wire formats and malformed messages are left unchanged.
 function readVarint(buf, pos, numeric) {
   let value = 0, factor = 1;
@@ -62,7 +62,8 @@ function filterFeed(input) {
       const gameCard = inner.some(f => f.wire === 2 && (f.number === 72 || f.number === 121 || f.number === 1030) && gameMarkers.some(marker => containsAsciiIgnoreCase(entry.subarray(f.begin, f.valueEnd), marker)));
       const liveCard = has(126) && !has(218);
       const effectCard = has(415) && ((has(121) && has(1030)) || (has(78) && has(115)));
-      drop = liveCard || effectCard || gameCard || containsBytes(entry, blockedGame);
+      const adCard = has(238) && !has(218);
+      drop = liveCard || effectCard || adCard || gameCard || containsBytes(entry, blockedGame);
     }
     if (drop) { removed++; continue; }
     keep.push(part); size += part.end - part.start;
