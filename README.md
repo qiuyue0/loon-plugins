@@ -17,3 +17,5 @@ https://ghproxy.net/https://raw.githubusercontent.com/qiuyue0/loon-plugins/main/
 插件使用 Loon 的新版脚本和复写语法；抖音插件需要 Loon 3.5.1 (983) 或更新版本。MITM 仅对各插件指定的域名启用。抖音脚本也通过 ghproxy.net 下载，无需另行手动安装。
 
 酷安开屏广告域名参考：[Loon 社区酷安插件](https://github.com/Thelongdarkorg/loon-plugins/blob/main/coolapk_splash_ad_block.plugin)。
+
+抓包脱敏、分析和规则生成的可复用提示词见 [抓包分析提示词](docs/capture-analysis-prompt.md)。
