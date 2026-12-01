@@ -17,7 +17,7 @@ DOMAIN-SUFFIX,kwaiad.com,REJECT
 DOMAIN-SUFFIX,adkwai.com,REJECT
 
 [Rewrite]
-response if ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/main\/init(\?|$)/ then response.json.jq("if type == \"object\" and (.data | type) == \"array\" then (.data[] | objects | .extraDataArr | objects) |= with_entries(if .key == \"SplashAd.onResume\" then .value = 0 elif .key == \"Ad.PRELOAD\" then .value = \"0\" elif .key == \"Ad.SPLASH_RETRY_PERIOD\" then .value = \"86400\" else select(.key | (startswith(\"SplashAd.\") or startswith(\"--SplashAd.\") or startswith(\"Ad.\")) | not) end) else . end")
+response if ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/main\/init(\?|$)/ then response.json.jq("if type == \"object\" and (.data | type) == \"array\" then (.data[] | objects | .extraDataArr | objects) |= with_entries(if .key == \"SplashAd.onResume\" then .value = 0 elif .key == \"SplashAd.timeout\" then .value = \"500\" elif .key == \"Ad.PRELOAD\" then .value = \"0\" elif .key == \"Ad.SPLASH_RETRY_PERIOD\" then .value = \"86400\" else select(.key | (startswith(\"SplashAd.\") or startswith(\"--SplashAd.\") or startswith(\"Ad.\")) | not) end) else . end")
 # request if ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/sponsor\/loadAd(\?|$)/ then reject(204)
 
 [MITM]
