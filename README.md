@@ -12,7 +12,7 @@ https://ghproxy.net/https://raw.githubusercontent.com/qiuyue0/loon-plugins/main/
 - **抖音**：过滤推荐流中的部分直播、拍同款、广告和小游戏。广告规则包括移除条目元数据中明确标记 `ad_data.is_ads: true` 的整条视频，不按品牌或文案匹配。规则根据有限样本推断，可能漏掉或误过滤；小游戏额外保留“黑洞入侵”的名称匹配。
 - **微博**：拦截部分开屏广告域名，并过滤部分接口中的广告条目和推广卡片。
 - **KOOK**：调整广告配置与部分精选页内容；已缓存的广告可能不会立即消失。
-- **酷安**：在 `/v6/main/init` 响应的 `data[].extraDataArr` 中，将已有的 `SplashAd.onResume` 设为数字 `0`，将已有的 `Ad.PRELOAD` 设为字符串 `"0"`，移除其他以 `SplashAd.`、`--SplashAd.` 或 `Ad.` 开头的键，保留首页和播放器等设置。对 `/v6/sponsor/loadAd` 请求直接返回 204，不限广告位。这两条规则需对 `api.coolapk.com` 启用 MITM。第三方广告 SDK 域名拦截无需 MITM，也会影响其他应用。
+- **酷安**：在 `/v6/main/init` 响应的 `data[].extraDataArr` 中，将已有的 `SplashAd.onResume` 设为数字 `0`，将已有的 `Ad.PRELOAD` 设为字符串 `"0"`，将已有的 `Ad.SPLASH_RETRY_PERIOD` 设为字符串 `"86400"`，移除其他以 `SplashAd.`、`--SplashAd.` 或 `Ad.` 开头的键，保留首页和播放器等设置。对 `/v6/sponsor/loadAd` 请求直接返回 204，不限广告位。这两条规则需对 `api.coolapk.com` 启用 MITM。第三方广告 SDK 域名拦截无需 MITM，也会影响其他应用。
 
 插件使用 Loon 的新版脚本和复写语法；抖音和酷安插件需要 Loon 3.5.1 (983) 或更新版本。MITM 仅对各插件指定的域名启用。抖音脚本也通过 ghproxy.net 下载，无需另行手动安装。
 
