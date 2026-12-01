@@ -1,12 +1,60 @@
 #!name = 抖音推荐流过滤
-#!desc = 隐藏推荐流直播、拍同款、部分广告和带小游戏标记的视频
+#!desc = 过滤推荐流中的直播、拍同款、部分广告和小游戏；拦截广告与上报域名，指定广告接口返回空 JSON
 #!loon_version = 3.5.1(983)
 
+# Douyin Lite Plus (Minis): https://github.com/k6nfmm7dbr-commits/douyin-lite/blob/main/surge/douyin-lite-plus.sgmodule
+# MIT License
+# Copyright (c) 2026 k6nfmm7dbr-commits
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
+[Rule]
+# 广告 SDK、投放与试玩广告
+DOMAIN-SUFFIX,pangle.cn,REJECT
+DOMAIN-SUFFIX,pangle.io,REJECT
+DOMAIN-KEYWORD,pangolin,REJECT
+DOMAIN-KEYWORD,pglstatp-toutiao,REJECT
+DOMAIN-SUFFIX,oceanengine.com,REJECT
+DOMAIN-SUFFIX,oceanengine.cn,REJECT
+DOMAIN-SUFFIX,ad.toutiao.com,REJECT
+DOMAIN-SUFFIX,adshare.toutiao.com,REJECT
+DOMAIN-SUFFIX,shoppingads.cn,REJECT
+DOMAIN-KEYWORD,panplayable-toutiao,REJECT
+# Loon build 1008+：等价于上游对广告子域的 DOMAIN-REGEX
+DOMAIN-WILDCARD,*ads*-normal.zijieapi.com,REJECT
+
+# 日志上报
+DOMAIN,extlog.snssdk.com,REJECT
+DOMAIN,mcs.snssdk.com,REJECT
+DOMAIN,sdfp.snssdk.com,REJECT
+DOMAIN-SUFFIX,bds.snssdk.com,REJECT
+DOMAIN-SUFFIX,ctobsnssdk.com,REJECT
+DOMAIN-SUFFIX,volceapplog.com,REJECT
+
 [Rewrite]
+response if ${url} ~= /^https:\/\/(aweme\.snssdk\.com|api[0-9]*-normal-[a-z0-9-]+\.amemv\.com)\/api\/ad\// then response.body.mock("json", `{}`, 200)
+response if ${url} ~= /^https:\/\/zlink\.ugsdk\.cn\/ad\// then response.body.mock("json", `{}`, 200)
 request if ${url} ~= /^https:\/\/aweme\.snssdk\.com\/aweme\/v2\/feed\// then request.header.set("Accept-Encoding", "identity")
 
 [Script]
 response if ${url} ~= /^https:\/\/aweme\.snssdk\.com\/aweme\/v2\/feed\// then script("https://ghproxy.net/https://raw.githubusercontent.com/qiuyue0/loon-plugins/main/Scripts/douyin-filter.js") with requires_body=true, binary_body_mode=true, tag="抖音推荐流过滤", timeout=20
 
 [MITM]
-hostname = aweme.snssdk.com
+# amemv.com 主接口不默认解密，以免握手失败影响刷视频。
+hostname = aweme.snssdk.com, zlink.ugsdk.cn
