@@ -62,14 +62,17 @@ function sameShotAction(value, button, depth) {
   }
   return false;
 }
+function parseJsonBytes(buf) {
+  // Loon's JavaScript runtime need not provide TextDecoder.
+  try {
+    const json = decodeURIComponent(Array.from(buf, b => '%' + ('0' + b.toString(16)).slice(-2)).join(''));
+    return JSON.parse(json);
+  } catch (_) { return null; }
+}
 function componentHasAction(buf, depth) {
   if (!buf.length || buf.length > 65536) return false;
   if (buf[0] === 123 || buf[0] === 91) {
-    try {
-      // Loon's JavaScript runtime need not provide TextDecoder.
-      const json = decodeURIComponent(Array.from(buf, b => '%' + ('0' + b.toString(16)).slice(-2)).join(''));
-      return sameShotAction(JSON.parse(json), false, 0);
-    } catch (_) { return false; }
+    return sameShotAction(parseJsonBytes(buf), false, 0);
   }
   if (!depth) return false;
   try {
@@ -93,7 +96,11 @@ function filterFeed(input) {
       const effectCard = has(415) || inner.some(f => f.wire === 2 &&
         (f.number === 72 || f.number === 121 || f.number === 1030) &&
         componentHasAction(entry.subarray(f.begin, f.valueEnd), 2));
-      const adCard = has(238) && !has(218);
+      const adCard = (has(238) && !has(218)) || inner.some(f => {
+        if (f.number !== 70 || f.wire !== 2) return false;
+        const meta = parseJsonBytes(entry.subarray(f.begin, f.valueEnd));
+        return meta && meta.ad_data && meta.ad_data.is_ads === true;
+      });
       drop = liveCard || effectCard || adCard || gameCard || containsBytes(entry, blockedGame);
     }
     if (drop) { removed++; continue; }
