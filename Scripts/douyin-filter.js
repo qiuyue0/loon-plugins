@@ -48,6 +48,35 @@ function containsAsciiIgnoreCase(buf, word) {
   }
   return false;
 }
+// Examine structured action labels, not captions, comments, or arbitrary text.
+function sameShotAction(value, button, depth) {
+  if (!value || typeof value !== 'object' || depth > 8) return false;
+  for (const key of Object.keys(value)) {
+    const item = value[key], name = key.replace(/_/g, '').toLowerCase();
+    const labelKey = /^(button|btn|cta)(text|title|label)$/.test(name) ||
+      (button && /^(text|title|label)$/.test(name));
+    if (labelKey && typeof item === 'string' &&
+        /^(拍同款|拍摄同款|一键拍同款|去拍同款)$/.test(item.trim())) return true;
+    if (sameShotAction(item, /^(button|btn|cta)(info|list)?$/.test(name) ||
+        (button && Array.isArray(value)), depth + 1)) return true;
+  }
+  return false;
+}
+function componentHasAction(buf, depth) {
+  if (!buf.length || buf.length > 65536) return false;
+  if (buf[0] === 123 || buf[0] === 91) {
+    try {
+      // Loon's JavaScript runtime need not provide TextDecoder.
+      const json = decodeURIComponent(Array.from(buf, b => '%' + ('0' + b.toString(16)).slice(-2)).join(''));
+      return sameShotAction(JSON.parse(json), false, 0);
+    } catch (_) { return false; }
+  }
+  if (!depth) return false;
+  try {
+    return fields(buf).some(f => f.wire === 2 &&
+      componentHasAction(buf.subarray(f.begin, f.valueEnd), depth - 1));
+  } catch (_) { return false; }
+}
 function filterFeed(input) {
   const buf = input instanceof Uint8Array ? input : new Uint8Array(input);
   const parts = fields(buf), keep = []; let removed = 0, size = 0;
@@ -61,7 +90,9 @@ function filterFeed(input) {
       const gameMarkers = ['microgame', 'minigame', 'micro_game', 'mini_game'];
       const gameCard = inner.some(f => f.wire === 2 && (f.number === 72 || f.number === 121 || f.number === 1030) && gameMarkers.some(marker => containsAsciiIgnoreCase(entry.subarray(f.begin, f.valueEnd), marker)));
       const liveCard = has(126) && !has(218);
-      const effectCard = has(415);
+      const effectCard = has(415) || inner.some(f => f.wire === 2 &&
+        (f.number === 72 || f.number === 121 || f.number === 1030) &&
+        componentHasAction(entry.subarray(f.begin, f.valueEnd), 2));
       const adCard = has(238) && !has(218);
       drop = liveCard || effectCard || adCard || gameCard || containsBytes(entry, blockedGame);
     }
