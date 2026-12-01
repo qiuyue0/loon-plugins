@@ -1,24 +1,51 @@
 #!name = 酷安开屏广告过滤
-#!desc = 过滤酷安启动配置中的广告字段，暂放行 loadAd 以抓取原始响应（需 MITM），并全局拦截常见广告 SDK 域名
+#!desc = 清空开屏广告位，关闭回前台开屏和预加载，调整误触设置；仅复写酷安启动配置
+#!author = imacte
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(983)
 
-# 广告 SDK 域名是全局规则，不限酷安；若其他应用异常可关闭本插件。
-[Rule]
-DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT
-DOMAIN-SUFFIX,pangolin-sdk-toutiao-b.com,REJECT
-DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT
-DOMAIN-SUFFIX,pangle.io,REJECT
-DOMAIN,ad.toutiao.com,REJECT
-DOMAIN-SUFFIX,gdt.qq.com,REJECT
-DOMAIN-SUFFIX,gdtimg.com,REJECT
-DOMAIN-SUFFIX,kuaishouzt.com,REJECT
-DOMAIN-SUFFIX,kwaiad.com,REJECT
-DOMAIN-SUFFIX,adkwai.com,REJECT
+# Source: https://github.com/imacte/Loon-plugins/blob/2def7a0c18b11b0562acffcf9b37f6712f0fb634/plugins/Coolapk-AdBlock.plugin
+# MIT License
+#
+# Copyright (c) 2026 imacte
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
+[Argument]
+SplashAd = switch,true,tag=关闭开屏广告位,desc=清空冷启动和回前台使用的三个广告位
+ResumeAd = switch,true,tag=关闭切回前台弹开屏,desc=将回前台开关与两个有效期字段置零
+Preload = switch,true,tag=关闭广告预加载,desc=将启动配置中的 Ad.PRELOAD 设为字符串 "0"
+AntiMisclick = switch,true,tag=防摇一摇误触,desc=改为仅点击，降低传感器误触
 
 [Rewrite]
-response if ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/main\/init(\?|$)/ then response.json.jq("if type == \"object\" and (.data | type) == \"array\" then (.data[] | objects | .extraDataArr | objects) |= with_entries(if .key == \"SplashAd.onResume\" then .value = 0 elif .key == \"SplashAd.timeout\" then .value = \"500\" elif .key == \"Ad.PRELOAD\" then .value = \"0\" elif .key == \"Ad.SPLASH_RETRY_PERIOD\" then .value = \"86400\" else select(.key | (startswith(\"SplashAd.\") or startswith(\"--SplashAd.\") or startswith(\"Ad.\")) | not) end) else . end")
-# request if ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/sponsor\/loadAd(\?|$)/ then reject(204)
 
-[MITM]
-hostname = api.coolapk.com
+# 1) 清空开屏广告位
+response if ${SplashAd} == true && ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/main\/init(\?|$)/ then response.body.replace([/"SplashAd\.Type"\s*:\s*"[^"]*"/, /"SplashAd\.hType"\s*:\s*"[^"]*"/, /"SplashAd\.resumeType"\s*:\s*"[^"]*"/], ["\"SplashAd.Type\":\"\"", "\"SplashAd.hType\":\"\"", "\"SplashAd.resumeType\":\"\""])
+
+# 2) 关掉切回前台弹开屏 + 配置缓存归零
+response if ${ResumeAd} == true && ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/main\/init(\?|$)/ then response.body.replace([/"SplashAd\.onResume"\s*:\s*1/, /"SplashAd\.Expires"\s*:\s*\d+/, /"SplashAd\.resumeExpires"\s*:\s*"[^"]*"/], ["\"SplashAd.onResume\":0", "\"SplashAd.Expires\":0", "\"SplashAd.resumeExpires\":\"0\""])
+
+# 3) 关掉广告预加载
+response if ${Preload} == true && ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/main\/init(\?|$)/ then response.body.replace(/"Ad\.PRELOAD"\s*:\s*"1"/, "\"Ad.PRELOAD\":\"0\"")
+
+# 4) 防误触：只认点击，灵敏度归零，传感器延迟拉长
+response if ${AntiMisclick} == true && ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/main\/init(\?|$)/ then response.body.replace([/"SplashAd\.openType"\s*:\s*"[^"]*"/, /"SplashAd\.sensitivity"\s*:\s*"[^"]*"/, /"SplashAd\.sensorDelay"\s*:\s*"[^"]*"/], ["\"SplashAd.openType\":\"click\"", "\"SplashAd.sensitivity\":\"0\"", "\"SplashAd.sensorDelay\":\"999\""])
+
+[MitM]
+hostname = %APPEND% api.coolapk.com
