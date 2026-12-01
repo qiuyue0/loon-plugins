@@ -1,5 +1,5 @@
 #!name = 酷安开屏广告过滤
-#!desc = 对酷安 loadAd 广告请求返回 204（需 MITM），并全局拦截常见广告 SDK 域名
+#!desc = 过滤酷安启动配置中的广告字段，对 loadAd 返回 204（需 MITM），并全局拦截常见广告 SDK 域名
 #!system = iOS,iPadOS
 #!loon_version = 3.5.1(983)
 
@@ -17,6 +17,7 @@ DOMAIN-SUFFIX,kwaiad.com,REJECT
 DOMAIN-SUFFIX,adkwai.com,REJECT
 
 [Rewrite]
+response if ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/main\/init(\?|$)/ then response.json.jq("if type == \"object\" and (.data | type) == \"array\" then (.data[] | objects | .extraDataArr | objects) |= with_entries(select(.key | (startswith(\"SplashAd.\") or startswith(\"--SplashAd.\") or startswith(\"Ad.\")) | not)) else . end")
 request if ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/sponsor\/loadAd(\?|$)/ then reject(204)
 
 [MITM]
