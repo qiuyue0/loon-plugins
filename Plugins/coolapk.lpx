@@ -1,6 +1,7 @@
 #!name = 酷安开屏广告过滤
-#!desc = 尝试屏蔽酷安开屏常见广告 SDK；域名规则对其他应用同样生效
+#!desc = 对酷安 loadAd 广告请求返回 204（需 MITM），并全局拦截常见广告 SDK 域名
 #!system = iOS,iPadOS
+#!loon_version = 3.5.1(983)
 
 # 广告 SDK 域名是全局规则，不限酷安；若其他应用异常可关闭本插件。
 [Rule]
@@ -14,3 +15,9 @@ DOMAIN-SUFFIX,gdtimg.com,REJECT
 DOMAIN-SUFFIX,kuaishouzt.com,REJECT
 DOMAIN-SUFFIX,kwaiad.com,REJECT
 DOMAIN-SUFFIX,adkwai.com,REJECT
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/api\.coolapk\.com\/v6\/sponsor\/loadAd(\?|$)/ then reject(204)
+
+[MITM]
+hostname = api.coolapk.com
